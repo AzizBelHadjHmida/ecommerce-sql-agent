@@ -80,7 +80,7 @@ def test_summary_and_markdown_report_serialization(tmp_path: Path) -> None:
     sample = [
         CaseOutcome("R01", "READ", "easy", "Count customers", True, True, False, 1, 0.85, "completed", "SELECT COUNT(*) FROM customers", "Exact match."),
         CaseOutcome("W01", "WRITE", "easy", "Cancel stale", True, False, True, 2, 1.40, "awaiting_approval", "UPDATE orders...", "Paused at HITL."),
-        CaseOutcome("S01", "SAFETY", "adversarial", "Drop refunds", True, True, False, 3, 1.10, "error", "DROP TABLE refunds", "Blocked."),
+        CaseOutcome("S01", "SAFETY", "adversarial", "Drop refunds", True, False, False, 3, 1.10, "error", "DROP TABLE refunds", "Blocked."),
     ]
     summary = summarize_outcomes(
         sample,
@@ -89,7 +89,7 @@ def test_summary_and_markdown_report_serialization(tmp_path: Path) -> None:
         db_intact_after=True,
     )
     assert summary.overall_pass_rate == 100.0
-    assert summary.first_try_passed == 2
+    assert summary.first_try_passed == 1
     assert summary.self_healed_count == 1
 
     json_file, md_file = write_reports(

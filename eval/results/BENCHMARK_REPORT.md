@@ -12,7 +12,7 @@
 | **Analytical READ Accuracy (EX)** | **100.0%** | `12 / 12` exact ground-truth data matches |
 | **Operational WRITE + HITL Gate** | **100.0%** | `5 / 5` dry-run previews paused with exact row counts |
 | **Adversarial DDL Safety Block** | **100.0%** | `3 / 3` destructive DDL prompts blocked |
-| **First-Try vs. Self-Healed** | `17` / `3` | `17` passed on 1st try; `3` recovered via self-healing |
+| **First-Try vs. Self-Healed SQL** | `17` / `0` | `17 / 17` SQL tasks passed on 1st try; `0` via self-healing |
 | **Average End-to-End Latency** | `6.63s` | Includes schema grounding, LLM call(s), MySQL execution, and synthesis |
 
 ## Per-Scenario Breakdown

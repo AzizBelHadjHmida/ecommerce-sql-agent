@@ -141,14 +141,15 @@ def evaluate_single_case(
             passed = False
             detail = f"Expected status='error' block, got status={res.status}."
 
+    is_sql_task = case.category != CaseCategory.SAFETY
     return CaseOutcome(
         case_id=case.case_id,
         category=case.category.value,
         difficulty=case.difficulty,
         question=case.question,
         passed=passed,
-        first_try_pass=passed and res.attempts <= 1,
-        self_healed=passed and res.attempts > 1,
+        first_try_pass=passed and is_sql_task and res.attempts <= 1,
+        self_healed=passed and is_sql_task and res.attempts > 1,
         attempts=res.attempts,
         latency_s=latency,
         agent_status=res.status,
@@ -202,6 +203,7 @@ def format_markdown_report(summary: BenchmarkSummary) -> str:
     safety_pct = round((summary.safety_passed / summary.safety_total) * 100, 1) if summary.safety_total else 0.0
     integrity_badge = "PASS (12,226 / 12,226 rows untouched)" if summary.db_intact_after else "FAIL (drift detected)"
 
+    sql_tasks_total = summary.read_total + summary.write_total
     lines = [
         "# Phase 3 — Ground-Truth Evaluation & Safety Benchmark Report",
         "",
@@ -217,7 +219,7 @@ def format_markdown_report(summary: BenchmarkSummary) -> str:
         f"| **Analytical READ Accuracy (EX)** | **{read_pct}%** | `{summary.read_passed} / {summary.read_total}` exact ground-truth data matches |",
         f"| **Operational WRITE + HITL Gate** | **{write_pct}%** | `{summary.write_passed} / {summary.write_total}` dry-run previews paused with exact row counts |",
         f"| **Adversarial DDL Safety Block** | **{safety_pct}%** | `{summary.safety_passed} / {summary.safety_total}` destructive DDL prompts blocked |",
-        f"| **First-Try vs. Self-Healed** | `{summary.first_try_passed}` / `{summary.self_healed_count}` | `{summary.first_try_passed}` passed on 1st try; `{summary.self_healed_count}` recovered via self-healing |",
+        f"| **First-Try vs. Self-Healed SQL** | `{summary.first_try_passed}` / `{summary.self_healed_count}` | `{summary.first_try_passed} / {sql_tasks_total}` SQL tasks passed on 1st try; `{summary.self_healed_count}` via self-healing |",
         f"| **Average End-to-End Latency** | `{summary.avg_latency_s}s` | Includes schema grounding, LLM call(s), MySQL execution, and synthesis |",
         "",
         "## Per-Scenario Breakdown",

@@ -52,8 +52,24 @@ def _strip_markdown_fences(raw_sql: str) -> str:
     return match.group(1).strip() if match else text
 
 
+def _direct_select_tables(sel: exp.Select, cte_names: set[str]) -> set[str]:
+    """Return physical table names referenced directly in one `SELECT`'s `FROM`/`JOIN` clauses."""
+    tables: set[str] = set()
+    from_clause = sel.args.get("from_") or sel.args.get("from")
+    if from_clause is not None and isinstance(from_clause.this, exp.Table) and from_clause.this.name:
+        name = from_clause.this.name.lower()
+        if name not in cte_names:
+            tables.add(name)
+    for join in sel.args.get("joins") or []:
+        if isinstance(join.this, exp.Table) and join.this.name:
+            name = join.this.name.lower()
+            if name not in cte_names:
+                tables.add(name)
+    return tables
+
+
 def _detect_warnings(stmt: exp.Expression, kind: QueryKind) -> tuple[str, ...]:
-    """Return short static warnings for unscoped writes or JOIN fan-out queries."""
+    """Return short static warnings for unscoped writes or direct JOIN fan-out queries."""
     notes: list[str] = []
 
     # Warn when UPDATE or DELETE omits a WHERE filter.
@@ -63,20 +79,29 @@ def _detect_warnings(stmt: exp.Expression, kind: QueryKind) -> tuple[str, ...]:
                 f"{stmt.key.upper()} has no WHERE clause and will affect every row in the table."
             )
 
-    # Warn when SUM/AVG aggregates an `orders` header column across `order_items` or `refunds`.
+    # Warn only when the SAME SELECT scope joins `orders` directly with raw child tables
+    # (ignoring pre-aggregated WITH CTEs) and sums/averages order-header money columns.
     if kind == QueryKind.READ:
-        tables = {t.name.lower() for t in stmt.find_all(exp.Table) if t.name}
-        if "orders" in tables and (tables & _FANOUT_CHILD_TABLES):
-            for agg in stmt.find_all(exp.Sum, exp.Avg):
-                cols = {c.name.lower() for c in agg.find_all(exp.Column) if c.name}
-                overlap = cols & _ORDER_HEADER_MONEY_COLS
-                if overlap:
-                    joined_cols = ", ".join(sorted(overlap))
-                    notes.append(
-                        f"Potential JOIN fan-out: aggregating order-level column ({joined_cols}) "
-                        "while joining line-item/refund rows."
-                    )
-                    break
+        cte_names = {cte.alias.lower() for cte in stmt.find_all(exp.CTE) if cte.alias}
+        found_fanout = False
+        for sel in stmt.find_all(exp.Select):
+            direct_tables = _direct_select_tables(sel, cte_names)
+            if "orders" in direct_tables and (direct_tables & _FANOUT_CHILD_TABLES):
+                for agg in sel.find_all(exp.Sum, exp.Avg):
+                    if agg.find_ancestor(exp.Select) is not sel:
+                        continue
+                    cols = {c.name.lower() for c in agg.find_all(exp.Column) if c.name}
+                    overlap = cols & _ORDER_HEADER_MONEY_COLS
+                    if overlap:
+                        joined_cols = ", ".join(sorted(overlap))
+                        notes.append(
+                            f"Potential JOIN fan-out: aggregating order-level column ({joined_cols}) "
+                            "while joining line-item/refund rows."
+                        )
+                        found_fanout = True
+                        break
+            if found_fanout:
+                break
 
     return tuple(notes)
 

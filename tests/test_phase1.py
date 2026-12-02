@@ -95,6 +95,21 @@ def test_join_fanout_warning_detected() -> None:
     assert res.kind == QueryKind.READ
     assert any("fan-out" in w for w in res.warnings)
 
+    # Pre-aggregating `refunds` inside a CTE is safe and must NOT trigger a false warning.
+    safe_cte_sql = """
+    WITH refunds_agg AS (
+        SELECT order_id, SUM(refund_amount) AS refunded
+        FROM refunds
+        GROUP BY order_id
+    )
+    SELECT SUM(o.subtotal - o.discount_amount) - COALESCE(SUM(r.refunded), 0)
+    FROM orders o
+    LEFT JOIN refunds_agg r ON r.order_id = o.id
+    """
+    safe_res = validate_sql(safe_cte_sql)
+    assert safe_res.valid is True
+    assert safe_res.warnings == ()
+
 
 def test_mysql_config_loads_strictly_from_env_file(tmp_path: Path) -> None:
     """Ensure `MySQLConfig.from_env` reads `.env` values directly and rejects missing keys."""
