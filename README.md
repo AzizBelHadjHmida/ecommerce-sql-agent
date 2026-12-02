@@ -1,10 +1,12 @@
-# E-Commerce SQL Agent (MySQL 8.0 + LangGraph + Groq)
+# E-Commerce SQL Agent (LangGraph + MySQL 8.0 + Groq)
 
-> **A production-safe Text-to-SQL & Database Operations Agent** combining an offline AST SQL firewall, read-only analytics, self-healing query retries, dry-run mutation previews, and Human-in-the-Loop (HITL) approval—verified at **100% (`20/20`)** on a deterministic MySQL 8.0 benchmark.
+> **Personal engineering project focused on building stateful, production-safe agent workflows with `LangGraph`**—combining cyclic self-healing retries, `MemorySaver` state checkpointing, and `interrupt()` Human-in-the-Loop (HITL) approval gates with an offline AST SQL firewall and MySQL 8.0 (**`100%` / `20/20`** benchmark score).
 
 ---
 
-## Why This Project Exists
+## Project Goal & Motivation
+
+This is a **personal hands-on project centered on `LangGraph`**, built to go beyond simple linear prompt chains and apply graph-based agent orchestration to a realistic database problem.
 
 Connecting an LLM directly to a live SQL database with auto-commit creates four real-world risks:
 1. **Destructive SQL** (`DROP`, `TRUNCATE`, `ALTER`) or stacked SQL injection (`SELECT 1; DELETE FROM orders`).
@@ -12,7 +14,7 @@ Connecting an LLM directly to a live SQL database with auto-commit creates four 
 3. **Database lock contention** if a transaction stays open while waiting for human approval.
 4. **Silent metric errors**, such as summing order totals across joined line items (`1:N` `JOIN` fan-out) or counting `cancelled` orders as revenue.
 
-This project solves all four layer by layer—validating safety and accuracy before adding UI.
+Using **`LangGraph`** as the core state machine—paired with a code-level SQL firewall and explicit MySQL transactions—solves all four cleanly through conditional routing, bounded error-recovery loops, and pause/resume execution checkpoints.
 
 ---
 
