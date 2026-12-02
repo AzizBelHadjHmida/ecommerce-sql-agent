@@ -42,4 +42,5 @@ def get_chat_llm(config: GroqConfig | None = None) -> ChatGroq:
         api_key=cfg.api_key,
         model=cfg.model,
         temperature=cfg.temperature,
+        max_retries=4,
     )
